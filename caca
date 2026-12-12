@@ -1,0 +1,1790 @@
+aba Autofarm.")
+section(trialTab, "Acoes Manuais")
+button(trialTab, "Entrar no lobby agora", function() if hub.Trial then hub.Trial:Request() end end,
+"Entra imediatamente e aguarda a proxima abertura. O farm fica pausado enquanto estiver no lobby.")
+button(trialTab, "Sair da trial e retomar farm", function()
+options.autoTrial=false;hub.Controls.autoTrial:Set(false,true)
+if hub.Trial then hub.Trial:Cancel(true) end
+end)
+section(trialTab, "Status e Informacoes")
+local trialText = trialTab:CreateText({name = "Trial ao vivo", text = "Desligado"})
+trialTab:CreateText({name = "Retorno automatico", text = "As opcoes do farm e auto open ficam preservadas. Ao terminar ou perder, a automacao confirma a saida, volta a ilha e a posicao salvas e retoma o que estava ligado. F8 cancela a retomada. A vitoria depende do dano da equipe."})
+
+local riftTab = window:CreateTab({name = "Auto Rift"})
+local riftWorldOptions, riftWorldIdByLabel = {}, {}
+for _, def in ipairs(riftConfig.Definitions or {}) do
+if type(def) == "table" and def.World then
+local label = tostring(def.World) .. " - " .. tostring(def.WorldName or ("Ilha " .. tostring(def.World)))
+table.insert(riftWorldOptions, label)
+riftWorldIdByLabel[label] = def.World
+end
+end
+options.riftWorlds = table.clone(riftWorldOptions)
+section(riftTab, "Automacao e Filtros")
+toggle(riftTab, "Entrar e fazer rift automaticamente", "autoRift", "Pausa o farm quando um Rift abre, viaja ate a ilha, entra pelo portal, combate e retorna a ilha e posicao anteriores.")
+hub.Controls.riftWorlds = riftTab:CreateDropdown({name = "Ilhas de Rift permitidas",
+options = riftWorldOptions, multiSelect = true, value = table.clone(riftWorldOptions),
+flag = "ABR_riftWorlds", callback = function(values)
+options.riftWorlds = table.clone(values)
+end})
+dropdown(riftTab, "Prioridade de alvo no Rift", "riftPriority", {"Minions primeiro", "Boss primeiro", "Menor vida"})
+toggle(riftTab, "Cliques de dano durante o Rift", "riftClick", "Usa o limite de cliques por segundo da aba Autofarm.")
+section(riftTab, "Acoes Manuais")
+button(riftTab, "Entrar no Rift agora", function() if hub.Rift then hub.Rift:Request() end end,
+"Se houver um portal de Rift aberto, pausa o farm, viaja ate a ilha e entra imediatamente.")
+button(riftTab, "Sair do Rift e retomar farm", function()
+options.autoRift = false; hub.Controls.autoRift:Set(false, true)
+if hub.Rift then hub.Rift:Cancel(true) end
+end)
+section(riftTab, "Status e Informacoes")
+local riftText = riftTab:CreateText({name = "Rift ao vivo", text = "Desligado"})
+riftTab:CreateText({name = "Retorno automatico", text = "As opcoes do farm e auto open ficam preservadas. A automacao aguarda a tela de recompensa do Rift, volta a ilha e a posicao salvas e retoma o que estava ligado. Requer a ilha do Rift desbloqueada. F8 cancela a retomada."})
+
+local castleTab = window:CreateTab({name = "Auto Inf Castle"})
+section(castleTab, "Automacao e Retorno")
+toggle(castleTab, "Entrar e farmar Castelo Infinito automaticamente", "autoCastle", "Viaja para a Ilha 5 quando o circulo da Nanimi abre (minuto :20), combate na arena, escolhe cartas e gerencia o retorno.")
+toggle(castleTab, "Retornar automaticamente ao farm apos o Castelo", "castleAutoReturn", "Desligue para permanecer na Loja do Castelo ao terminar a run e comprar itens livremente.")
+slider(castleTab, "Antecedencia para ir ao circulo (s)", "castleLead", 10, 120, 5)
+slider(castleTab, "Sair ao completar wave (0 = infinito)", "castleMaxWave", 0, 200, 5)
+section(castleTab, "Combate e Cartas")
+dropdown(castleTab, "Prioridade de alvo no Castelo", "castlePriority", {"Menor vida", "Mais proximo", "Boss primeiro", "Shield/Tank primeiro"})
+dropdown(castleTab, "Escolha automatica de cartas", "castleCardMode", {"Foco em Dano", "Foco em Moedas", "Equilibrado", "Manual (nao escolher)"})
+toggle(castleTab, "Cliques de dano durante o Castelo", "castleClick", "Usa o limite de cliques por segundo da aba Autofarm.")
+section(castleTab, "Acoes Manuais")
+button(castleTab, "Ir para o circulo do Castelo agora", function() if hub.Castle then hub.Castle:Request() end end,
+"Se a contagem do Castelo estiver ativa, pausa o farm, vai para a Ilha 5 e fica no circulo da Nanimi.")
+button(castleTab, "Sair do Castelo / Loja e voltar ao farm", function()
+if hub.Castle and hub.Castle:IsBusy() then
+options.autoCastle = false; hub.Controls.autoCastle:Set(false, true)
+hub.Castle:Cancel(true)
+elseif hub.LastCastleReturn then
+local ctx = hub.LastCastleReturn
+hub.Castle.Context = ctx
+hub.Castle.Resume = true
+hub.Castle.Phase = "Returning"
+hub.Castle.Deadline = nil
+hub.Castle.NextRequest = 0
+log:Append("Castle: voltando da Loja para a ilha " .. tostring(ctx.World) .. "...")
+else
+notify("Nenhum farm anterior salvo. Use a aba Ilhas para viajar.")
+end
+end, "Sai do Castelo ou da Loja do Castelo (pelo portal da loja) e volta para sua ilha e posicao salvas.")
+section(castleTab, "Status e Dicas")
+local castleText = castleTab:CreateText({name = "Castelo ao vivo", text = "Desligado"})
+castleTab:CreateText({name = "Dicas do Castelo Infinito", text = "Abre toda hora no minuto :20 na Ilha 5 (Fun District). Desligue 'Retornar automaticamente' se quiser ficar na Loja do Castelo ao terminar a run para comprar itens, e clique em 'Sair do Castelo / Loja e voltar ao farm' quando terminar."})
+
+local openTab = window:CreateTab({name = "Auto Open"})
+section(openTab, "Selecao e Movimento")
+toggle(openTab, "Abrir estrelas automaticamente", "autoOpen", "Aguarda saldo, espaco e o fim da animacao antes da proxima abertura.")
+dropdown(openTab, "Estrela", "star", starNames)
+toggle(openTab, "Ir ate a estrela", "approachStar", "Mantem o personagem junto a estrela da ilha atual.")
+button(openTab, "Ir para a estrela selecionada", function()
+local s = stars[options.star]
+local p = starPart(s)
+if not s or s.world ~= (player:GetAttribute("CurrentWorld") or 1) then notify("Viaje para a ilha da estrela primeiro."); return end
+if p then moveNear(p.Position + Vector3.new(0, 0, 7), true) else notify("Estrela nao encontrada nesta ilha.") end
+end)
+button(openTab, "Abrir uma vez", function() hub.ManualOpen = true end)
+section(openTab, "Limites, Paradas e Visual")
+slider(openTab, "Intervalo minimo entre aberturas (s)", "openDelay", 4, 12, 0.5)
+slider(openTab, "Reserva de Yen", "reserve", 0, 100000, 100)
+slider(openTab, "Limite de brawlers nesta execucao (0 = livre)", "maxOpens", 0, 1000, 1)
+dropdown(openTab, "Parar ao obter", "stopRare", {"Nao parar", "Shiny", "Legendary+", "Mythical+", "Secret"})
+toggle(openTab, "Pausar com inventario cheio", "pauseFull", "A opcao desligada encerra o auto open quando o inventario enche.")
+nativeSetting(openTab, "Ocultar flash das estrelas", "HideStarFlash")
+
+local invTab = window:CreateTab({name = "Brawlers"})
+section(invTab, "Gerenciamento de Equipe")
+button(invTab, "Equipar melhores agora", function() send("EquipBest") end)
+toggle(invTab, "Equipar melhores automaticamente", "autoEquip", "Verifica a equipe a cada 10 segundos.")
+button(invTab, "Desequipar todos", function() send("UnequipAll") end)
+section(invTab, "Auto-Lock (Normais)")
+-- These switches use the game's native policies; they affect future rolls.
+for _, rarity in ipairs({"Common", "Rare", "Epic", "Legendary", "Mythical", "Secret"}) do
+invTab:CreateToggle({name = "Travar novos " .. rarity .. " (normal)", forgetState = true,
+value = snapshot.AutoLock and snapshot.AutoLock[rarity] and snapshot.AutoLock[rarity].Normal == true,
+callback = function(v) send("SetFighterAutomation", "AutoLock", {Rarity = rarity, Variant = "Normal"}, v) end})
+end
+section(invTab, "Auto-Sell e Auto-Lock Shiny")
+for _, rarity in ipairs({"Common", "Rare", "Epic"}) do
+invTab:CreateToggle({name = "Vender novos " .. rarity .. " (normal)", forgetState = true,
+description = "Vende automaticamente os proximos sorteados desta categoria.",
+value = snapshot.AutoSell and snapshot.AutoSell[rarity] and snapshot.AutoSell[rarity].Normal == true,
+callback = function(v) send("SetFighterAutomation", "AutoSell", {Rarity = rarity, Variant = "Normal"}, v) end})
+end
+button(invTab, "Travar novos shinies de todas as raridades", function()
+for _, rarity in ipairs({"Common", "Rare", "Epic", "Legendary", "Mythical", "Secret"}) do
+send("SetFighterAutomation", "AutoLock", {Rarity = rarity, Variant = "Shiny"}, true)
+end
+notify("Auto-lock de shinies solicitado.")
+end)
+section(invTab, "Resumo da Equipe")
+local invConsole = invTab:CreateText({name = "Resumo da equipe", text = "Carregando..."})
+
+-- BEGIN AUTO FUSE CONTROLLER
+local function createFuseController(adapters)
+local c: any = {Pending = nil, Blocked = false, NextAt = 0, Batches = 0,
+MaterialsUsed = 0, Status = "Desligado", SyncSerial = 0, SyncInFlight = false,
+SyncOK = true, NextSyncAt = 0, RecoveryCount = 0, SyncFailures = 0}
+function c:Plan(v)
+local plan: any = {Target = nil, UIDs = {}, Materials = {}, XP = 0, Eligible = 0,
+Status = "Selecione o boneco que recebera XP"}
+if type(v.Inventory) ~= "table" then plan.Status = "Aguardando inventario"; return plan end
+local seen = {}
+for _, f in ipairs(v.Inventory) do
+if f.UID == v.TargetUID then
+if plan.Target then plan.Target = nil; plan.Status = "ID de destino ambiguo"; return plan end
+plan.Target = f
+end
+end
+if not plan.Target then return plan end
+if (tonumber(plan.Target.Level) or 1) >= v.MaxLevel then
+plan.Status = "Destino no nivel maximo"; plan.Stop = true; return plan
+end
+local rarities, shinyRarities = {}, {}
+for _, rarity in ipairs(v.Rarities or {}) do rarities[rarity] = true end
+for _, rarity in ipairs(v.ShinyRarities or {}) do shinyRarities[rarity] = true end
+if next(rarities) == nil and next(shinyRarities) == nil then
+plan.Status = "Selecione as raridades (normais ou shinies) dos materiais"
+return plan
+end
+local limit = math.clamp(math.floor(tonumber(v.BatchSize) or 20), 1, 50)
+for _, f in ipairs(v.Inventory) do
+local xp = tonumber(f.FeedXP) or 0
+local allowed = if f.Shiny then shinyRarities[f.Rarity] else rarities[f.Rarity]
+if type(f.UID) == "string" and f.UID ~= v.TargetUID and not seen[f.UID]
+and allowed and not f.Locked and not f.Equipped and not f.Starter
+and xp > 0 then
+seen[f.UID] = true
+plan.Eligible += 1
+if #plan.UIDs < limit then
+table.insert(plan.UIDs, f.UID)
+table.insert(plan.Materials, f)
+plan.XP += xp
+end
+end
+end
+plan.Status = if #plan.UIDs > 0 then "Pronto para fundir" else "Aguardando materiais das raridades escolhidas"
+return plan
+end
+function c:Fail(message)
+self.Blocked = true
+self.Status = message
+adapters.pause(message)
+end
+function c:ResetAfterSync()
+self.SyncSerial += 1
+self.SyncOK = true
+self.RecoveryCount, self.SyncFailures = 0, 0
+if self.Blocked then self.Pending = nil; self.Blocked = false end
+end
+function c:RequestSync(now)
+if self.SyncInFlight or now < self.NextSyncAt then return end
+self.SyncInFlight = true
+self.NextSyncAt = now + 3
+adapters.sync(function(ok)
+self.SyncInFlight = false
+self.SyncSerial += 1
+self.SyncOK = ok == true
+end)
+end
+function c:OnResult(ok, message, data, tag)
+local pending = self.Pending
+if not pending or tag ~= "FighterFeed" then return end
+if type(data) == "table" and data.TargetUID and data.TargetUID ~= pending.TargetUID then return end
+pending.ResultSeen = true
+pending.ResultOK = ok == true
+pending.Message = tostring(message or "Fusao recusada pelo servidor")
+end
+function c:Step(v)
+if self.Pending then
+local present, target = {}, nil
+for _, f in ipairs(v.Inventory or {}) do
+present[f.UID] = true
+if f.UID == self.Pending.TargetUID then target = f end
+end
+if not target then
+if self.SyncSerial > self.Pending.SyncSerial and self.SyncOK then
+if not self.Blocked then self:Fail("Destino ausente; selecione outro boneco") end
+else self:RequestSync(v.Clock) end
+return
+end
+local remaining = 0
+for _, uid in ipairs(self.Pending.UIDs) do if present[uid] then remaining += 1 end end
+if remaining == 0 then
+self.Batches += 1
+self.MaterialsUsed += #self.Pending.UIDs
+adapters.log("Fuse confirmado: " .. #self.Pending.UIDs .. " materiais -> " .. tostring(target.Name))
+self.Pending = nil
+self.RecoveryCount, self.SyncFailures = 0, 0
+else
+if self.Blocked then return end
+self.Status = "Aguardando confirmacao do servidor"
+if self.SyncSerial > self.Pending.SyncSerial then
+if self.SyncOK then
+local removed = #self.Pending.UIDs - remaining
+if removed > 0 then
+self.MaterialsUsed += removed
+adapters.log("Fuse: inventario sincronizado; " .. removed .. " materiais removidos")
+end
+local message = self.Pending.Message
+self.Pending = nil
+self.RecoveryCount = if removed > 0 then 0 else self.RecoveryCount + 1
+self.NextAt = v.Clock + math.min(8, self.RecoveryCount + 1)
+self.Status = "Inventario sincronizado; aguardando proxima tentativa"
+if self.RecoveryCount >= 5 then self:Fail(message or "O servidor nao aplicou a fusao apos 5 tentativas") end
+else
+self.Pending.SyncSerial = self.SyncSerial
+self.SyncFailures += 1
+if self.SyncFailures >= 3 then self:Fail("Falha de conexao ao consultar o inventario") end
+end
+return
+end
+if self.Pending.ResultSeen or v.Clock - self.Pending.SentAt >= 3 then
+self.Status = "Sincronizando inventario automaticamente"
+self:RequestSync(v.Clock)
+end
+return
+end
+end
+if self.Blocked then return end
+if not v.Enabled and not v.Manual then self.Status = "Desligado"; return end
+if v.Paused then self.Status = "Pausado durante trial / carregamento"; return end
+if v.Rolling then self.Status = "Aguardando intervalo entre as aberturas"; return end
+local plan = self:Plan(v)
+self.Status = plan.Status
+if not plan.Target then
+if v.TargetUID then adapters.pause("O destino nao esta mais no inventario") end
+return
+end
+if plan.Stop then adapters.pause(plan.Status); return end
+if #plan.UIDs == 0 or v.Clock < self.NextAt then return end
+self.Pending = {TargetUID = plan.Target.UID, UIDs = plan.UIDs, SentAt = v.Clock, SyncSerial = self.SyncSerial}
+self.NextAt = v.Clock + math.max(3, tonumber(v.Interval) or 5)
+self.Status = "Enviando " .. #plan.UIDs .. " materiais para " .. tostring(plan.Target.Name)
+adapters.send(plan.Target.UID, plan.UIDs)
+end
+return c
+end
+-- END AUTO FUSE CONTROLLER
+
+local fuseTab = window:CreateTab({name = "Auto Fuse"})
+local function pauseFuse(message)
+setthreadidentity(8)
+options.autoFuse = false
+hub.ManualFuse = false
+if hub.Controls.autoFuse then hub.Controls.autoFuse:Set(false, true) end
+if message then notify(message) end
+end
+hub.Fuse = createFuseController({
+send = function(targetUID, materialUIDs) send("Fuse", targetUID, materialUIDs) end,
+sync = function(done)
+task.spawn(function()
+local ok, data = pcall(function() return remotes.GetSnapshot:InvokeServer() end)
+if not hub.Alive then return end
+local valid = ok and type(data) == "table" and type(data.Inventory) == "table"
+if valid and (not snapshot.SnapshotVersion or not data.SnapshotVersion or data.SnapshotVersion >= snapshot.SnapshotVersion) then
+snapshot = data; hub.Snapshot = data
+end
+done(valid)
+end)
+end,
+pause = pauseFuse,
+log = function(message) log:Append(message) end,
+})
+local function fuseView(now, paused)
+return {Clock = now, Inventory = snapshot.Inventory, TargetUID = options.fuseTarget,
+Rarities = options.fuseRarities, ShinyRarities = options.fuseShinyRarities,
+BatchSize = options.fuseBatch, MaxLevel = config.Game.MaxFighterLevel or 70,
+Interval = options.fuseInterval, Enabled = options.autoFuse,
+Manual = hub.ManualFuse == true, Paused = paused == true,
+Rolling = player:GetAttribute("StarDropInProgress") == true or reveal.IsPlaying()}
+end
+hub.FuseView = fuseView
+local targetUIDByLabel, targetLabelByUID = {}, {}
+local syncingFuseTargets = false
+section(fuseTab, "Destino e Materiais")
+local fuseTargetDropdown = fuseTab:CreateDropdown({name = "Boneco que recebera o XP",
+options = {}, placeholder = "Escolha no inventario", forgetState = true,
+callback = function(label)
+if syncingFuseTargets then return end
+local uid = targetUIDByLabel[label]
+if uid ~= options.fuseTarget then pauseFuse() end
+options.fuseTarget = uid
+end})
+hub.Controls.fuseTarget = fuseTargetDropdown
+hub.Controls.fuseRarities = fuseTab:CreateDropdown({name = "Raridades NORMAIS usadas como material",
+options = {"Common", "Rare", "Epic", "Legendary", "Mythical", "Secret"},
+multiSelect = true, value = {}, forgetState = true,
+callback = function(values)
+pauseFuse()
+options.fuseRarities = table.clone(values)
+end})
+hub.Controls.fuseShinyRarities = fuseTab:CreateDropdown({name = "Raridades SHINY usadas como material",
+options = {"Common", "Rare", "Epic", "Legendary", "Mythical", "Secret"},
+multiSelect = true, value = {}, forgetState = true,
+callback = function(values)
+pauseFuse()
+options.fuseShinyRarities = table.clone(values)
+end})
+section(fuseTab, "Ritmo e Execucao")
+slider(fuseTab, "Materiais por lote", "fuseBatch", 1, 50, 1)
+slider(fuseTab, "Intervalo entre lotes (s)", "fuseInterval", 3, 30, 1)
+toggle(fuseTab, "Ativar Auto Fuse", "autoFuse", "Consome os materiais elegiveis e transfere o XP ao destino escolhido, incluindo novos rolls.")
+local fuseSignature = nil
+local function refreshFuseTargets()
+local labels, byLabel, byUID = {}, {}, {}
+for _, f in ipairs(snapshot.Inventory or {}) do
+if type(f.UID) == "string" then
+local label = tostring(f.Name) .. " | " .. tostring(f.Rarity)
+.. (f.Shiny and " | SHINY" or "") .. " | " .. f.UID
+table.insert(labels, label)
+byLabel[label], byUID[f.UID] = f.UID, label
+end
+end
+table.sort(labels)
+local signature = table.concat(labels, "\n")
+if signature ~= fuseSignature then
+setthreadidentity(8)
+fuseSignature = signature
+targetUIDByLabel, targetLabelByUID = byLabel, byUID
+syncingFuseTargets = true
+fuseTargetDropdown:Refresh(labels)
+local selected = options.fuseTarget and targetLabelByUID[options.fuseTarget]
+fuseTargetDropdown:Set(selected or {}, true)
+syncingFuseTargets = false
+if options.fuseTarget and not selected then
+options.fuseTarget = nil
+pauseFuse("O destino saiu do inventario; selecione outro boneco")
+end
+end
+end
+local fuseSummary = nil
+local function refreshFuseSummary()
+refreshFuseTargets()
+local plan = hub.Fuse:Plan(fuseView(os.clock(), false))
+local target = plan.Target
+local lines = {"Estado: " .. hub.Fuse.Status}
+if target then
+table.insert(lines, "Destino: " .. tostring(target.Name) .. " | Lv." .. tostring(target.Level)
+.. " | XP " .. tostring(target.XP or 0) .. "/" .. tostring(target.XPNeeded or 0))
+table.insert(lines, "UID: " .. target.UID)
+end
+table.insert(lines, plan.Status)
+table.insert(lines, "Elegiveis: " .. plan.Eligible .. " | Proximo lote: " .. #plan.UIDs .. " | XP base estimado: " .. plan.XP)
+local names = {}
+for i, f in ipairs(plan.Materials) do
+if i > 8 then table.insert(names, "..."); break end
+table.insert(names, tostring(f.Name) .. " [" .. tostring(f.Rarity) .. "]" .. (f.Shiny and " SHINY" or ""))
+end
+if #names > 0 then table.insert(lines, "Materiais: " .. table.concat(names, ", ")) end
+table.insert(lines, "Lotes confirmados: " .. hub.Fuse.Batches .. " | Materiais consumidos: " .. hub.Fuse.MaterialsUsed)
+setthreadidentity(8)
+if fuseSummary then fuseSummary:Set(table.concat(lines, "\n")) end
+end
+hub.RefreshFuse = refreshFuseSummary
+button(fuseTab, "Atualizar inventario", function()
+task.spawn(function()
+local ok, data = pcall(function() return remotes.GetSnapshot:InvokeServer() end)
+if not hub.Alive then return end
+if ok and type(data) == "table" then
+if not snapshot.SnapshotVersion or not data.SnapshotVersion or data.SnapshotVersion >= snapshot.SnapshotVersion then
+snapshot = data; hub.Snapshot = data
+end
+hub.Fuse:ResetAfterSync()
+refreshFuseSummary()
+else notify("Nao foi possivel atualizar o inventario") end
+end)
+end)
+button(fuseTab, "Fundir um lote agora", function()
+if (hub.Trial and hub.Trial:IsBusy()) or (hub.Rift and hub.Rift:IsBusy()) or (hub.Castle and hub.Castle:IsBusy()) then notify("Aguarde a saida da trial/rift/castelo"); return end
+local plan = hub.Fuse:Plan(fuseView(os.clock(), false))
+if not plan.Target or #plan.UIDs == 0 then notify(plan.Status); return end
+hub.ManualFuse = true
+end, "Consome o lote exibido na previa. O destino nunca e usado como material.")
+section(fuseTab, "Previa e Regras de Protecao")
+fuseSummary = fuseTab:CreateText({name = "Previa da fusao", text = "Escolha o destino e as raridades."})
+fuseTab:CreateText({name = "Materiais protegidos", text = "Equipados, travados, o inicial e o destino nunca sao consumidos. Voce pode escolher separadamente quais raridades NORMAIS e quais raridades SHINY usar como XP (ex: shinies ate Legendary, mantendo Mythical/Secret no inventario). F8 interrompe os proximos lotes."})
+refreshFuseSummary()
+
+local questTab = window:CreateTab({name = "Missoes"})
+section(questTab, "Automacao")
+toggle(questTab, "Aceitar missoes automaticamente", "autoQuest", "Solicita a proxima missao da ilha atual quando disponivel.")
+toggle(questTab, "Coletar upgrades prontos", "autoClaim", "Resgata apenas marcos marcados como Ready pelo servidor.")
+section(questTab, "Acoes Rapidas")
+button(questTab, "Aceitar missao desta ilha", function() send("AcceptIslandQuest", player:GetAttribute("CurrentWorld") or 1) end)
+button(questTab, "Ir ate o NPC de missoes", function()
+local names = {"Savior of the Universe", "The Professor", "Division Commander", "Iyou", "Fireslayer", "Dad", "Renmo", "Velocity Carriage"}
+local folder = workspace:FindFirstChild("NPC Quests")
+local npc = folder and folder:FindFirstChild(names[player:GetAttribute("CurrentWorld") or 1])
+if npc and npc:IsA("Model") then moveNear(npc:GetPivot().Position + Vector3.new(0, 0, 7), true) end
+end)
+local function claimReady()
+local m = snapshot.Milestones
+for id, ready in pairs(m and m.Ready or {}) do
+if ready and not (m.Unlocked and m.Unlocked[id]) then send("ClaimUpgrade", id) end
+end
+end
+button(questTab, "Resgatar upgrades disponiveis agora", claimReady)
+section(questTab, "Progresso")
+local questConsole = questTab:CreateText({name = "Objetivos atuais", text = "Carregando..."})
+
+local travelTab = window:CreateTab({name = "Ilhas"})
+options.destination = worldNames[1]
+section(travelTab, "Viagem e Desbloqueio")
+dropdown(travelTab, "Destino", "destination", worldNames)
+button(travelTab, "Viajar para ilha desbloqueada", function()
+local id = worldIds[options.destination]
+if id and id <= (snapshot.World or 1) then travelTo(id) else notify("Esta ilha ainda esta bloqueada.") end
+end, "Usa a viagem do jogo (aproxima do portal da ilha se necessario).")
+button(travelTab, "Comprar desbloqueio da ilha selecionada", function()
+local id = worldIds[options.destination]
+if not id or id <= (snapshot.World or 1) then notify("A ilha ja esta desbloqueada."); return end
+local def = islandPortals.Get(id)
+if id ~= (snapshot.World or 1) + 1 then notify("Desbloqueie a ilha anterior primeiro."); return end
+if not def or (snapshot.Yen or 0) < (def.UnlockCost or math.huge) then notify("Yen insuficiente."); return end
+send("BuyIsland", id)
+end, "Ao clicar, gasta Yen do jogo pelo preco do portal. Sem compra automatica.")
+button(travelTab, "Voltar a primeira ilha", function() travelTo(1) end)
+
+local visualTab = window:CreateTab({name = "Desempenho"})
+section(visualTab, "Graficos e Efeitos")
+for _, spec in ipairs({
+{"Modo de desempenho", "UltraPerformanceMode"},
+{"Ocultar brawlers de outros jogadores", "HideOtherPlayersFighters"},
+{"Ocultar efeitos de outros brawlers", "HideOtherBrawlerEffects"},
+{"Ocultar meus brawlers", "HideMyFighters"},
+{"Efeitos dos meus brawlers", "MyFighterEffects"},
+{"Efeitos em HD", "HDEffects"},
+{"Ocultar numeros de dano", "HideDamageIndicator"},
+{"Musica", "Music"},
+{"Acertos criticos", "CriticalHits"},
+}) do nativeSetting(visualTab, spec[1], spec[2]) end
+section(visualTab, "Camera e Movimento")
+visualTab:CreateSlider({name = "Campo de visao", range = {50, 110}, value = oldFov or 70,
+increment = 1, flag = "ABR_fov", callback = function(v)
+local c = workspace.CurrentCamera
+if c then c.FieldOfView = v end
+end})
+toggle(visualTab, "Velocidade personalizada", "customWalk", "Ajuste local; o servidor pode limitar a movimentacao.")
+slider(visualTab, "Velocidade", "walk", 20, 60)
+
+local function startAntiAFK(onClosed)
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+local Config = {
+HeartbeatInterval = 120,
+ThemeColor = Color3.fromRGB(0, 170, 255),
+SuccessColor = Color3.fromRGB(75, 255, 130),
+}
+local enabled = true
+local minimized = false
+local startedAt = os.time()
+local afkConnections = {}
+
+local function getGuiContainer()
+    if typeof(gethui) == "function" then
+        return gethui()
+    end
+    local ok, container = pcall(function() return CoreGui end)
+    return ok and container or player:WaitForChild("PlayerGui")
+end
+
+local function preventAFK()
+    if not enabled then return end
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.zero)
+    end)
+end
+
+local parent = getGuiContainer()
+local existing = parent:FindFirstChild("AntiAFKHUD")
+if existing then existing:Destroy() end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AntiAFKHUD"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = parent
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.fromOffset(260, 82)
+mainFrame.Position = UDim2.new(1, -275, 0, 20)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+mainFrame.BackgroundTransparency = 0.15
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 10)
+mainCorner.Parent = mainFrame
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Thickness = 1.2
+mainStroke.Color = Color3.fromRGB(50, 55, 70)
+mainStroke.Transparency = 0.3
+mainStroke.Parent = mainFrame
+
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 28)
+header.BackgroundColor3 = Color3.fromRGB(28, 31, 40)
+header.BackgroundTransparency = 0.2
+header.BorderSizePixel = 0
+header.Active = true
+header.Parent = mainFrame
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 10)
+headerCorner.Parent = header
+
+local indicator = Instance.new("Frame")
+indicator.Size = UDim2.fromOffset(8, 8)
+indicator.Position = UDim2.new(0, 12, 0.5, -4)
+indicator.BackgroundColor3 = Config.SuccessColor
+indicator.BorderSizePixel = 0
+indicator.Parent = header
+
+local indicatorCorner = Instance.new("UICorner")
+indicatorCorner.CornerRadius = UDim.new(1, 0)
+indicatorCorner.Parent = indicator
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -82, 1, 0)
+title.Position = UDim2.fromOffset(28, 0)
+title.BackgroundTransparency = 1
+title.Text = "Anti-AFK"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 11
+title.TextColor3 = Color3.fromRGB(240, 240, 245)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local function createHeaderButton(name, text, offset)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Size = UDim2.fromOffset(20, 20)
+    btn.Position = UDim2.new(1, offset, 0.5, -10)
+    btn.BackgroundColor3 = Color3.fromRGB(40, 45, 58)
+    btn.BorderSizePixel = 0
+    btn.Text = text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 12
+    btn.TextColor3 = Color3.fromRGB(235, 235, 240)
+    btn.AutoButtonColor = true
+    btn.Parent = header
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 4)
+    corner.Parent = btn
+    return btn
+end
+
+local minimizeButton = createHeaderButton("MinimizeButton", "-", -50)
+local closeButton = createHeaderButton("CloseButton", "X", -26)
+closeButton.TextSize = 10
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "Status"
+statusLabel.Size = UDim2.new(1, -20, 0, 20)
+statusLabel.Position = UDim2.fromOffset(10, 34)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Status: Ativo"
+statusLabel.Font = Enum.Font.GothamMedium
+statusLabel.TextSize = 11
+statusLabel.TextColor3 = Color3.fromRGB(210, 215, 225)
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = mainFrame
+
+local timeLabel = Instance.new("TextLabel")
+timeLabel.Name = "AFKTime"
+timeLabel.Size = UDim2.new(1, -20, 0, 20)
+timeLabel.Position = UDim2.fromOffset(10, 56)
+timeLabel.BackgroundTransparency = 1
+timeLabel.Text = "Tempo AFK: 00:00:00"
+timeLabel.Font = Enum.Font.Gotham
+timeLabel.TextSize = 10
+timeLabel.TextColor3 = Color3.fromRGB(150, 155, 170)
+timeLabel.TextXAlignment = Enum.TextXAlignment.Left
+timeLabel.Parent = mainFrame
+
+local dragging = false
+local dragStart, frameStart
+
+local function close(fromUI)
+    if not enabled then return end
+    enabled = false
+    for _, connection in ipairs(afkConnections) do
+        connection:Disconnect()
+    end
+    table.clear(afkConnections)
+    if screenGui and screenGui.Parent then
+        screenGui:Destroy()
+    end
+    if fromUI and onClosed then
+        onClosed()
+    end
+end
+
+table.insert(afkConnections, header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        frameStart = mainFrame.Position
+    end
+end))
+
+table.insert(afkConnections, UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(
+            frameStart.X.Scale,
+            frameStart.X.Offset + delta.X,
+            frameStart.Y.Scale,
+            frameStart.Y.Offset + delta.Y
+        )
+    end
+end))
+
+table.insert(afkConnections, UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end))
+
+table.insert(afkConnections, minimizeButton.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    statusLabel.Visible = not minimized
+    timeLabel.Visible = not minimized
+    minimizeButton.Text = minimized and "+" or "-"
+    mainFrame:TweenSize(
+        minimized and UDim2.fromOffset(260, 28) or UDim2.fromOffset(260, 82),
+        Enum.EasingDirection.Out,
+        Enum.EasingStyle.Quad,
+        0.2,
+        true
+    )
+end))
+
+table.insert(afkConnections, closeButton.MouseButton1Click:Connect(function()
+    close(true)
+end))
+
+table.insert(afkConnections, player.Idled:Connect(preventAFK))
+
+task.spawn(function()
+    while enabled and hub.Alive do
+        task.wait(Config.HeartbeatInterval)
+        if enabled and hub.Alive then preventAFK() end
+    end
+end)
+
+task.spawn(function()
+    while enabled and hub.Alive and screenGui.Parent do
+        local elapsed = os.time() - startedAt
+        local hours = math.floor(elapsed / 3600)
+        local minutes = math.floor((elapsed % 3600) / 60)
+        local seconds = elapsed % 60
+        timeLabel.Text = string.format("Tempo AFK: %02d:%02d:%02d", hours, minutes, seconds)
+        task.wait(1)
+    end
+end)
+
+return {
+    Close = function() close(false) end,
+    IsRunning = function() return enabled end,
+}
+end
+
+local utilTab = window:CreateTab({name = "Utilitarios"})
+section(utilTab, "Anti-AFK")
+local antiAfkControl: any = nil
+local function setAntiAfk(enabled)
+if enabled then
+if not hub.AntiAFK or not hub.AntiAFK.IsRunning() then
+hub.AntiAFK = startAntiAFK(function()
+setthreadidentity(8)
+if antiAfkControl then antiAfkControl:Set(false, true) end
+end)
+end
+else
+if hub.AntiAFK then
+hub.AntiAFK.Close()
+hub.AntiAFK = nil
+end
+end
+end
+antiAfkControl = utilTab:CreateToggle({name = "Anti-AFK (HUD)", description = "Inicia automaticamente com o menu e evita desconexao por inatividade.",
+value = true, flag = "ABR_antiAfk", forgetState = true, callback = setAntiAfk})
+hub.Controls.antiAfk = antiAfkControl
+setAntiAfk(true)
+section(utilTab, "Codigos e Posicao")
+local redeemCode = ""
+utilTab:CreateInput({name = "Codigo de recompensa", value = "", forgetState = true,
+callback = function(v) redeemCode = v end})
+button(utilTab, "Resgatar codigo informado", function()
+local code = redeemCode:match("^%s*(.-)%s*$")
+if code and code ~= "" then send("RedeemCode", code) end
+end)
+button(utilTab, "Salvar posicao atual", function()
+local r = root()
+if r then hub.SavedPosition = r.CFrame; hub.SavedWorld = player:GetAttribute("CurrentWorld"); notify("Posicao salva nesta sessao.") end
+end)
+button(utilTab, "Voltar a posicao salva", function()
+local r = root()
+if r and hub.SavedPosition and hub.SavedWorld == player:GetAttribute("CurrentWorld") then
+r.CFrame = hub.SavedPosition
+else notify("Salve uma posicao nesta ilha primeiro.") end
+end)
+section(utilTab, "Menu e Restauracao")
+button(utilTab, "Restaurar campo de visao e velocidade", function()
+options.customWalk = false
+if hub.Controls.customWalk then hub.Controls.customWalk:Set(false, true) end
+local h = humanoid()
+if h then h.WalkSpeed = oldWalk[h] or config.Game.PlayerWalkSpeed or 20 end
+if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = oldFov or 70 end
+end)
+button(utilTab, "Esconder menu (Right Ctrl para voltar)", function() window:Hide() end)
+button(utilTab, "Fechar menu e encerrar automacoes", hub.Cleanup)
+
+-- ============================================================================
+-- FIM DA INTERFACE
+-- ============================================================================
+
+local function acceptSnapshot(data)
+if type(data) == "table" and (not snapshot.SnapshotVersion or not data.SnapshotVersion or data.SnapshotVersion >= snapshot.SnapshotVersion) then
+snapshot = data
+hub.Snapshot = data
+end
+end
+hub.Snapshot = snapshot
+connect(remotes.SnapshotChanged.OnClientEvent, acceptSnapshot)
+local pending, lastOpen, retryAfter = false, -math.huge, 0
+local rarityRank = {Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythical = 5, Secret = 6}
+connect(remotes.ActionResult.OnClientEvent, function(ok, message, data, tag)
+hub.Fuse:OnResult(ok, message, data, tag)
+if tag == "StarOpen" then
+pending = false
+if ok and type(data) == "table" then
+for _, fighter in ipairs(data) do
+hub.Opens += 1
+log:Append("Obtido: " .. tostring(fighter.Name) .. " [" .. tostring(fighter.Rarity) .. "]" .. (fighter.Shiny and " SHINY" or ""))
+local rank = rarityRank[fighter.Rarity] or 0
+if (options.stopRare == "Shiny" and fighter.Shiny)
+or (options.stopRare == "Legendary+" and rank >= 4)
+or (options.stopRare == "Mythical+" and rank >= 5)
+or (options.stopRare == "Secret" and rank >= 6) then
+options.autoOpen = false
+hub.Controls.autoOpen:Set(false, true)
+notify("Auto open parou: " .. tostring(fighter.Name))
+end
+end
+-- GameClient owns the normal reveal and sends StarRollFinished when done.
+elseif not ok then
+retryAfter = os.clock() + 8
+hub.OpenStatus = tostring(message or "Abertura recusada")
+log:Append(hub.OpenStatus)
+end
+elseif message and message ~= "" and (not ok or tag == "UpgradeClaim" or tag == "Code") then
+log:Append(tostring(tag or "Jogo") .. ": " .. tostring(message))
+end
+end)
+
+local function currentQuestRoles()
+local roles = {}
+local world = player:GetAttribute("CurrentWorld") or 1
+local progress = quests.Progress(snapshot, world)
+local island = config.IslandQuests and config.IslandQuests[world]
+local mission = island and island.Missions[(progress.Completed or 0) + 1]
+if progress.Active and mission then
+for _, objective in ipairs(quests.Objectives(config, world, mission, progress.Current)) do
+if objective.Count < objective.Required then roles[objective.Role] = true end
+end
+end
+return roles
+end
+local function validEnemy(n)
+return n and n.Parent and n:IsA("Model") and n:GetAttribute("IsGameNPC") == true
+and (n:GetAttribute("Health") or 0) > 0 and not n:GetAttribute("Defeated")
+and n:GetAttribute("WorldIndex") == (player:GetAttribute("CurrentWorld") or 1)
+and not n:GetAttribute("RaidInvulnerable") and range.Compatible(player, n)
+end
+local lastAttack, lastMove, lastClick = 0, 0, 0
+local trialNextAttack,trialNextMove,trialNextClick,trialNextInteract = 0,0,0,0
+local trialTarget: any = nil
+local trialTouched: any = {}
+local lastTrialTouch: any = nil
+local function insideTrial()
+return player:GetAttribute("ActiveTrialId")~=nil or player:GetAttribute("InTrialLobby")==true
+end
+local function trialView(now)
+return {Clock=now,Time=workspace:GetServerTimeNow(),Enabled=options.autoTrial,
+Lead=options.trialLead,Grace=trialConfig.LobbyGraceSeconds or 60,
+NextAt=trialState:GetAttribute("NextAt"),LastStarted=trialState:GetAttribute("LastStartedAt"),
+Active=player:GetAttribute("ActiveTrialId"),InLobby=player:GetAttribute("InTrialLobby")==true,
+Room=player:GetAttribute("TrialRoom"),World=player:GetAttribute("CurrentWorld") or 1,
+Loading=player:GetAttribute("InitialLoading")==true,
+StarRolling=isStarRolling(),
+Dead=not humanoid() or humanoid().Health<=0,
+OtherEvent=player:GetAttribute("ActiveCastleId")~=nil or player:GetAttribute("ActiveRiftId")~=nil
+or player:GetAttribute("ActiveRaidId")~=nil or (hub.Rift~=nil and hub.Rift:IsBusy())
+or (hub.Castle~=nil and hub.Castle:IsBusy())}
+end
+local function trialAlive(n,run,room)
+return n:IsA("Model") and n:GetAttribute("IsGameNPC")true and n:GetAttribute("TrialId")run
+and (n:GetAttribute("Health") or 0)>0 and n:GetAttribute("Defeated")~=true
+and n:GetAttribute("TrialRoomActive")true and not n:GetAttribute("RaidInvulnerable")
+and (not room or room0 or n:GetAttribute("TrialRoom")room)
+end
+local function trialTouch(part,now)
+local r=root()
+if not part or not part:IsA("BasePart") or not r or now<trialNextInteract then return end
+trialNextInteract=now+2
+moveNear(part.Position+Vector3.new(0,part.Size.Y*0.5+2,0),true)
+local prompt=part:FindFirstChildWhichIsA("ProximityPrompt",true)
+if prompt and prompt.Enabled then fireproximityprompt(prompt) end
+firetouchinterest(r,part,1)
+lastTrialTouch={Root=r,Part=part,Until=now+0.2}
+end
+local function trialCombat(v,state)
+local run=v.Active
+local room=tonumber(v.Room) or (state and tonumber(state.Room)) or 0
+local r=root()
+if not r then return "Trial: aguardando personagem" end
+local rt=workspace:FindFirstChild("TrialRuntime")
+local container=rt and rt:FindFirstChild(run)
+local current=container and container:FindFirstChild(room0 and "Lobby" or "Room"..room)
+local geo=current and current:FindFirstChild("CriticalGeometry")
+local floor=geo and geo:FindFirstChild("Floor")
+local floorReady=floor and floor:IsA("BasePart") and floor.CanCollide
+local folder=workspace:FindFirstChild("LiveNPCs")
+local hasAliveEnemy=false
+if room>0 then
+if not trialTarget or not trialTarget.Parent or not trialAlive(trialTarget,run,room) or not range.CanSelect(player,trialTarget) then
+trialTarget=nil
+local nearest=math.huge
+if folder then for _,n in ipairs(folder:GetChildren()) do
+if trialAlive(n,run,room) then
+hasAliveEnemy=true
+if range.CanSelect(player,n) then
+local dist=range.Distance(player,n)
+if dist<nearest then trialTarget=n;nearest=dist end
+end
+end
+end end
+else
+hasAliveEnemy=true
+end
+else
+trialTarget=nil
+end
+if hasAliveEnemy then
+if floorReady then
+local centerPos=floor.Position+Vector3.new(0,floor.Size.Y*0.5+4,0)
+if v.Clock>=trialNextMove and (r.Position-centerPos).Magnitude>6 then
+trialNextMove=v.Clock+0.75
+moveNear(centerPos,true)
+end
+end
+if trialTarget and range.CanSelect(player,trialTarget) then
+local combat=player:FindFirstChild("CombatTarget")
+if v.Clock>=trialNextAttack and (not combat or (combat :: any).Value~=trialTarget) then
+trialNextAttack=v.Clock+0.75;send("AttackTarget",trialTarget)
+end
+if options.trialClick and v.Clock>=trialNextClick then
+trialNextClick=v.Clock+1/math.clamp(options.cps,1,6);send("DPC")
+end
+return "Sala "..tostring(room)..": "..trialTarget.Name.." | HP "..math.floor(trialTarget:GetAttribute("Health") or 0)
+end
+return "Sala "..tostring(room)..": no centro, aguardando inimigo ao alcance"
+end
+if not geo then return "Sala "..tostring(room)..": aguardando cenario" end
+if not floorReady then return "Aguardando piso da trial" end
+local buttonPart=geo:FindFirstChild("TrialButton")
+if buttonPart and buttonPart:IsA("Model") then buttonPart=buttonPart.PrimaryPart or buttonPart:FindFirstChildWhichIsA("BasePart",true) end
+if buttonPart and buttonPart:IsA("BasePart") and not trialTouched[buttonPart] then
+trialTouched[buttonPart]=v.Clock
+trialTouch(buttonPart,v.Clock)
+return "Sala "..tostring(room)..": ativando botao"
+end
+if buttonPart and trialTouched[buttonPart] and v.Clock-trialTouched[buttonPart]>4 then
+trialTouched[buttonPart]=nil
+end
+local gate=geo:FindFirstChild("Portão")
+if not gate then for _,i in ipairs(geo:GetChildren())do if i:IsA("BasePart") and i:GetAttribute("TrialGateClosed") then gate=i;break end end end
+local nextNumber=room0 and (tonumber(container and container:GetAttribute("TrialStartRoom")) or 1) or room+1
+local nextRoom=container and container:FindFirstChild("Room"..nextNumber)
+local nextGeo=nextRoom and nextRoom:FindFirstChild("CriticalGeometry")
+local nextFloor=nextGeo and nextGeo:FindFirstChild("Floor")
+local gateOpen=false
+if gate and gate:IsA("BasePart") then
+local closed=gate:GetAttribute("TrialGateClosed")
+gateOpen=not gate.CanCollide or (typeof(closed)"CFrame"
+and gate.Position.Y-closed.Position.Y>math.max(5,gate.Size.Y0.75))
+end
+if gateOpen and nextFloor and nextFloor:IsA("BasePart")
+and nextFloor.CanCollide and v.Clock>=trialNextMove then
+trialNextMove=v.Clock+1
+moveNear(nextFloor.Position+Vector3.new(0,nextFloor.Size.Y0.5+4,0),true)
+return "Avancando para sala "..tostring(nextNumber)
+end
+return "Sala "..tostring(room)..": aguardando inimigos / abertura do portao"
+end
+local function pauseForTrial()
+hub.Target=nil;trialTarget=nil;hub.OpenReady=false;hub.ManualOpen=false
+send("Retreat");stopMovement();stepAwayFromStar()
+end
+hub.Trial=createTrialController({
+capture=function()
+local r=root()
+if insideTrial() then return hub.LastOverworld end
+if not r then return nil end
+return {World=player:GetAttribute("CurrentWorld") or 1,Position=r.CFrame,Options=table.clone(options),
+WasNativeStarAuto=player:GetAttribute("StarDropAutoOpen")==true}
+end,
+pause=pauseForTrial,
+clearStar=stepAwayFromStar,
+enter=function()trialRemote:FireServer("MenuEnter")end,
+exit=function(context,result)
+if result then trialRemote:FireServer("Return") end
+if insideTrial() then
+local rt=workspace:FindFirstChild("TrialRuntime")
+local id=player:GetAttribute("ActiveTrialId") or player:GetAttribute("TrialWaitingLobbyId")
+local run=rt and id and rt:FindFirstChild(id)
+local exit=run and run:FindFirstChild("LobbyReturnPortal",true)
+if exit and exit:GetAttribute("TrialLobbyExitEnabled")~=true then exit=nil end
+if not exit and player:GetAttribute("ActiveTrialId") then
+for _,part in ipairs(game:GetService("CollectionService"):GetTagged("TrialButtonExitPortal"))do
+if part:IsA("BasePart") and part:GetAttribute("TrialId")==id
+and part:GetAttribute("TrialButtonPortalEnabled")==true then exit=part;break end
+end
+end
+if exit and exit:IsA("BasePart") then moveNear(exit.Position+Vector3.new(0,3,0),true)
+elseif not result then return end
+end
+travelTo(context.World)
+end,
+restore=function(context)
+local r=root()
+if r then r.CFrame=context.Position;r.AssemblyLinearVelocity=Vector3.zero end
+end,
+atOrigin=function(context)
+local r=root()
+return r and (r.Position-context.Position.Position).Magnitude<8
+end,
+resume=function(context,resume)
+trialTarget=nil;table.clear(trialTouched);hub.Target=nil;hub.LastTrialReturn=context
+if not resume then
+for _,key in ipairs({"farm","autoAttack","click","autoOpen","autoQuest","autoEquip","autoClaim","autoFuse"})do
+options[key]=false;if hub.Controls[key]then hub.Controls[key]:Set(false,true)end
+end
+else
+resumeNativeStarAuto(context)
+end
+log:Append(resume and "Trial: ilha e posicao restauradas; farm retomado." or "Trial: retorno concluido, automacoes paradas.")
+end,
+combat=trialCombat,
+log=function(message)log:Append(message)end,
+})
+connect(trialRemote.OnClientEvent,function(kind,payload)hub.Trial:OnEvent(kind,payload)end)
+hub.TrialView=trialView
+hub.EndTrialTouch=function()
+if lastTrialTouch and lastTrialTouch.Root.Parent and lastTrialTouch.Part.Parent then
+firetouchinterest(lastTrialTouch.Root,lastTrialTouch.Part,0)
+end
+lastTrialTouch=nil
+end
+local function insideRift()
+local id = player:GetAttribute("ActiveRiftId")
+return type(id) == "string" and id ~= ""
+end
+local riftNextAttack, riftNextMove, riftNextClick = 0, 0, 0
+local riftTarget: any = nil
+local riftNextDismiss, riftCloseSeenAt = 0, nil
+local function dismissRiftReward(now)
+if now < riftNextDismiss then return end
+riftNextDismiss = now + 0.5
+local pg = player:FindFirstChild("PlayerGui")
+if not pg then return end
+local revealUI = pg:FindFirstChild("RiftStarRevealUI")
+if revealUI and revealUI:GetAttribute("CloseAvailable") == true then
+riftCloseSeenAt = riftCloseSeenAt or now
+local closeBtn = revealUI:FindFirstChild("CloseRiftResult", true)
+if closeBtn and closeBtn:IsA("GuiButton") then
+invokeActivated(closeBtn)
+end
+if now - riftCloseSeenAt >= 2 and riftStarReveal and riftStarReveal.IsPlaying and riftStarReveal.IsPlaying() then
+pcall(riftStarReveal.Cancel)
+riftCloseSeenAt = nil
+end
+return
+else
+riftCloseSeenAt = nil
+end
+local resultUI = pg:FindFirstChild("RiftResultScreen")
+if resultUI and resultUI:IsA("ScreenGui") and resultUI.Enabled then
+local blackout = resultUI:FindFirstChild("Blackout")
+if blackout and blackout:IsA("GuiButton") then
+invokeActivated(blackout)
+end
+end
+end
+local function riftWorldAllowed(worldId)
+local list = options.riftWorlds
+if type(list) ~= "table" or #list == 0 then return true end
+for _, label in ipairs(list) do
+if riftWorldIdByLabel[label] == worldId then return true end
+end
+return false
+end
+local function riftEntranceCanvas(worldId)
+local def = worldId and riftConfig.ForWorld and riftConfig.ForWorld(worldId)
+if not def then return nil end
+local entranceMap = workspace:FindFirstChild(def.EntranceMap)
+local entranceFolder = entranceMap and entranceMap:FindFirstChild(def.EntranceFolder)
+local visual = entranceFolder and entranceFolder:FindFirstChild(def.EntranceVisual or "VacuumRiftVisual")
+local canvas = visual and visual:FindFirstChild("FlatRiftCanvas")
+return (canvas and canvas:IsA("BasePart")) and canvas or nil
+end
+local function riftExitCanvas(worldId)
+local def = worldId and riftConfig.ForWorld and riftConfig.ForWorld(worldId)
+if not def then return nil end
+local maps = workspace:FindFirstChild("Rifts Maps")
+local map = maps and maps:FindFirstChild(def.MapName)
+local visual = map and map:FindFirstChild("RiftExitVisual")
+local canvas = visual and visual:FindFirstChild("FlatRiftCanvas")
+return (canvas and canvas:IsA("BasePart")) and canvas or nil
+end
+local function riftView(now)
+local riftWorld = riftState and riftState:GetAttribute("World")
+local transitionUI = player.PlayerGui:FindFirstChild("IslandTransitionUI")
+local transitionPhase = transitionUI and transitionUI:GetAttribute("Phase")
+local transitioning = transitionPhase ~= nil and transitionPhase ~= "Idle"
+return {
+Clock = now,
+Time = workspace:GetServerTimeNow(),
+Enabled = options.autoRift,
+ServerState = riftState and riftState:GetAttribute("State") or "WAITING",
+RiftId = riftState and riftState:GetAttribute("RiftId") or "",
+RiftWorld = riftWorld,
+RiftWorldName = riftState and riftState:GetAttribute("WorldName"),
+BossName = riftState and riftState:GetAttribute("BossName"),
+EnemiesLeft = riftState and riftState:GetAttribute("EnemiesLeft") or 0,
+NextAt = riftState and riftState:GetAttribute("NextAt"),
+PortalClosesAt = riftState and riftState:GetAttribute("PortalClosesAt") or 0,
+EndsAt = riftState and riftState:GetAttribute("EndsAt") or 0,
+Active = player:GetAttribute("ActiveRiftId"),
+World = player:GetAttribute("CurrentWorld") or 1,
+UnlockedWorld = snapshot.World or 1,
+WorldAllowed = riftWorldAllowed(riftWorld),
+Loading = player:GetAttribute("InitialLoading") == true or transitioning,
+RewardInProgress = player:GetAttribute("RiftRewardInProgress") == true,
+Dead = not humanoid() or humanoid().Health <= 0,
+OtherEvent = player:GetAttribute("ActiveCastleId") ~= nil
+or player:GetAttribute("ActiveTrialId") ~= nil
+or player:GetAttribute("InTrialLobby") == true
+or player:GetAttribute("ActiveRaidId") ~= nil
+or (hub.Trial ~= nil and hub.Trial:IsBusy())
+or (hub.Castle ~= nil and hub.Castle:IsBusy()),
+}
+end
+local function riftAlive(n, run)
+return n:IsA("Model") and n:GetAttribute("IsGameNPC") == true
+and n:GetAttribute("RiftId") == run
+and (n:GetAttribute("Health") or 0) > 0
+and n:GetAttribute("Defeated") ~= true
+and n:GetAttribute("RiftPreparing") ~= true
+and not n:GetAttribute("RaidInvulnerable")
+end
+local function formatCompactHp(value)
+local v = tonumber(value) or 0
+if v >= 1e9 then return string.format("%.2fB", v / 1e9) end
+if v >= 1e6 then return string.format("%.2fM", v / 1e6) end
+if v >= 1e3 then return string.format("%.1fK", v / 1e3) end
+return tostring(math.floor(v))
+end
+local function riftCombat(v)
+local run = v.Active
+local r = root()
+if not r then return "Rift: aguardando personagem" end
+local folder = workspace:FindFirstChild("LiveNPCs")
+local priority = options.riftPriority or "Minions primeiro"
+if not riftTarget or not riftTarget.Parent or not riftAlive(riftTarget, run) then
+riftTarget = nil
+local bestScore = math.huge
+if folder then
+for _, n in ipairs(folder:GetChildren()) do
+if riftAlive(n, run) then
+local hp = n:GetAttribute("Health") or math.huge
+local isBoss = n:GetAttribute("IsBoss") == true or (v.BossName and n.Name == v.BossName)
+local score = hp
+if priority == "Minions primeiro" then
+score = (isBoss and 1e18 or 0) + hp
+elseif priority == "Boss primeiro" then
+score = (isBoss and 0 or 1e18) + hp
+end
+if score < bestScore then
+riftTarget = n
+bestScore = score
+end
+end
+end
+end
+end
+if riftTarget then
+local desiredDist = math.min(options.distance, 10)
+if v.Clock >= riftNextMove and range.Distance(player, riftTarget) > desiredDist + 2 then
+riftNextMove = v.Clock + 0.75
+moveNear(riftTarget:GetPivot().Position + Vector3.new(0, 1, desiredDist), true)
+end
+if range.CanSelect(player, riftTarget) then
+local combat = player:FindFirstChild("CombatTarget")
+if v.Clock >= riftNextAttack and (not combat or (combat :: any).Value ~= riftTarget) then
+riftNextAttack = v.Clock + 0.75
+send("AttackTarget", riftTarget)
+end
+if options.riftClick and v.Clock >= riftNextClick then
+riftNextClick = v.Clock + 1 / math.clamp(options.cps, 1, 6)
+send("DPC")
+end
+end
+return riftTarget.Name .. " | HP " .. formatCompactHp(riftTarget:GetAttribute("Health") or 0)
+.. " | Restantes: " .. tostring(v.EnemiesLeft or 0)
+end
+return "Rift: aguardando inimigos (" .. tostring(v.BossName or "Boss") .. ")"
+end
+local function pauseForRift()
+hub.Target = nil; riftTarget = nil; hub.OpenReady = false; hub.ManualOpen = false
+send("Retreat"); stopMovement(); stepAwayFromStar()
+end
+hub.Rift = createRiftController({
+capture = function()
+local r = root()
+if insideRift() then return hub.LastOverworld end
+if not r then return nil end
+return {World = player:GetAttribute("CurrentWorld") or 1, Position = r.CFrame, Options = table.clone(options),
+WasNativeStarAuto = player:GetAttribute("StarDropAutoOpen") == true}
+end,
+pause = pauseForRift,
+travel = function(worldId) travelTo(worldId) end,
+enter = function(worldId, riftId)
+local canvas = riftEntranceCanvas(worldId)
+if canvas then
+moveNear(canvas.Position + Vector3.new(0, 3, 0), true)
+end
+if riftRemote and riftId and riftId ~= "" then
+task.delay(0.25, function()
+if hub.Alive and hub.Rift and hub.Rift.Phase == "Joining" and hub.Rift.RunId == riftId then
+riftRemote:FireServer("Join", riftId)
+end
+end)
+end
+end,
+exit = function(context, riftWorld, riftId, hasResult)
+if insideRift() then
+local canvas = riftExitCanvas(riftWorld or (riftState and riftState:GetAttribute("World")))
+if canvas then
+moveNear(canvas.Position + Vector3.new(0, 3, 0), true)
+end
+local activeId = player:GetAttribute("ActiveRiftId") or riftId
+if riftRemote and type(activeId) == "string" and activeId ~= "" then
+riftRemote:FireServer("Leave", activeId)
+end
+if not hasResult then
+travelTo(context.World)
+return
+end
+end
+travelTo(context.World)
+end,
+restore = function(context)
+local r = root()
+if r then r.CFrame = context.Position; r.AssemblyLinearVelocity = Vector3.zero end
+end,
+atOrigin = function(context)
+local r = root()
+return r and (r.Position - context.Position.Position).Magnitude < 8
+end,
+resume = function(context, resume)
+riftTarget = nil; hub.Target = nil; hub.LastRiftReturn = context
+if not resume then
+for _, key in ipairs({"farm", "autoAttack", "click", "autoOpen", "autoQuest", "autoEquip", "autoClaim", "autoFuse"}) do
+options[key] = false
+if hub.Controls[key] then hub.Controls[key]:Set(false, true) end
+end
+else
+resumeNativeStarAuto(context)
+end
+log:Append(resume and "Rift: ilha e posicao restauradas; farm retomado." or "Rift: retorno concluido, automacoes paradas.")
+end,
+combat = riftCombat,
+dismissReward = dismissRiftReward,
+log = function(message) log:Append(message) end,
+})
+if riftRemote then
+connect(riftRemote.OnClientEvent, function(kind, ok, message, id) hub.Rift:OnAction(kind, ok, message, id) end)
+end
+if riftResultRemote then
+connect(riftResultRemote.OnClientEvent, function(payload) hub.Rift:OnResult(payload) end)
+end
+hub.RiftView = riftView
+local function insideCastle()
+local id = player:GetAttribute("ActiveCastleId")
+return type(id) == "string" and id ~= ""
+end
+local castleCardsById = {}
+for _, card in ipairs(castleConfig.Cards or {}) do
+if type(card) == "table" and card.Id then
+castleCardsById[card.Id] = card
+end
+end
+local function scoreCastleCard(cardId, mode)
+local card = castleCardsById[cardId]
+if not card or type(card.Modifiers) ~= "table" then return 0 end
+local m = card.Modifiers
+local score = 0
+if mode == "Foco em Moedas" then
+score += (m.CoinReward or 0) * 4.0 + (m.BossReward or 0) * 2.5
++ (m.Damage or 0) * 1.2 + (m.AttackSpeed or 0) * 1.0
++ (m.SkillDamage or 0) * 0.8 + (m.BossDamage or 0) * 0.8
+- (m.NPCHealth or 0) * 0.25 - (m.BossHealth or 0) * 0.15
+elseif mode == "Equilibrado" then
+score += (m.Damage or 0) * 2.2 + (m.AttackSpeed or 0) * 2.0
++ (m.SkillDamage or 0) * 1.6 + (m.Cooldown or 0) * 1.5
++ (m.CoinReward or 0) * 2.0 + (m.BossReward or 0) * 1.4
++ (m.BossDamage or 0) * 1.5 + (m.CritChance or 0) * 1.5 + (m.CritDamage or 0) * 1.2
++ (m.Executioner or 0) * 1.2 + (m.ShieldDamage or 0) * 1.0 + (m.TankDamage or 0) * 1.0
+- (m.NPCHealth or 0) * 0.7 - (m.BossHealth or 0) * 0.4
+- (m.Shield or 0) * 0.15 - (m.Tank or 0) * 0.2
+else -- Foco em Dano
+score += (m.Damage or 0) * 3.0 + (m.AttackSpeed or 0) * 2.6
++ (m.SkillDamage or 0) * 2.2 + (m.Cooldown or 0) * 2.2
++ (m.BossDamage or 0) * 2.0 + (m.CritChance or 0) * 2.2 + (m.CritDamage or 0) * 1.6
++ (m.Executioner or 0) * 1.8 + (m.ShieldDamage or 0) * 1.5 + (m.TankDamage or 0) * 1.5
++ (m.MoveSpeed or 0) * 0.8 + (m.CoinReward or 0) * 0.3 + (m.BossReward or 0) * 0.2
+- (m.NPCHealth or 0) * 1.8 - (m.BossHealth or 0) * 1.4
+- (m.Shield or 0) * 0.35 - (m.Tank or 0) * 0.45
+- (m.TankEvery3 or 0) * 0.25 - (m.EliteEvery3 or 0) * 0.4 - (m.ShieldElite or 0) * 0.3
+end
+return score
+end
+local castleNextAttack, castleNextMove, castleNextClick = 0, 0, 0
+local castleTarget: any = nil
+local castleArenaOrigin: Vector3? = nil
+local function isCastleBlackout()
+local pg = player:FindFirstChild("PlayerGui")
+local gui = pg and pg:FindFirstChild("CastleEntranceBlackout")
+local blackout = gui and gui:FindFirstChild("Blackout")
+return blackout ~= nil and blackout:IsA("GuiObject") and blackout.Visible == true
+end
+local function castleView(now)
+local transitionUI = player.PlayerGui:FindFirstChild("IslandTransitionUI")
+local transitionPhase = transitionUI and transitionUI:GetAttribute("Phase")
+local transitioning = transitionPhase ~= nil and transitionPhase ~= "Idle"
+return {
+Clock = now,
+Time = workspace:GetServerTimeNow(),
+Enabled = options.autoCastle,
+AutoReturn = options.castleAutoReturn == true,
+Lead = options.castleLead or 60,
+MaxWave = options.castleMaxWave or 0,
+IslandWorld = castleEntranceConfig.IslandWorld or 5,
+StartMinute = castleEntranceConfig.StartMinute or 20,
+StartsAt = castleEntranceState and castleEntranceState:GetAttribute("StartsAt") or 0,
+Active = player:GetAttribute("ActiveCastleId"),
+CastlePhase = player:GetAttribute("CastlePhase"),
+InShop = player:GetAttribute("VisibleIslandWorld") == (castleConfig.Region or 600),
+Blackout = isCastleBlackout(),
+World = player:GetAttribute("CurrentWorld") or 1,
+UnlockedWorld = snapshot.World or 1,
+Loading = player:GetAttribute("InitialLoading") == true or transitioning,
+StarRolling = isStarRolling(),
+Dead = not humanoid() or humanoid().Health <= 0,
+OtherEvent = player:GetAttribute("ActiveTrialId") ~= nil
+or player:GetAttribute("InTrialLobby") == true
+or player:GetAttribute("ActiveRiftId") ~= nil
+or player:GetAttribute("ActiveRaidId") ~= nil
+or (hub.Trial ~= nil and hub.Trial:IsBusy())
+or (hub.Rift ~= nil and hub.Rift:IsBusy()),
+}
+end
+local function castleAlive(n, run)
+return n:IsA("Model") and n:GetAttribute("IsGameNPC") == true
+and n:GetAttribute("CastleId") == run
+and (n:GetAttribute("Health") or 0) > 0
+and n:GetAttribute("Defeated") ~= true
+and not n:GetAttribute("RaidInvulnerable")
+end
+local function castleCombat(v, data)
+local run = v.Active
+local r = root()
+if not r then return "Castle: aguardando personagem" end
+-- Record the server-spawned arena position once ACTIVE so we never teleport out of arena bounds.
+if not castleArenaOrigin then
+castleArenaOrigin = r.Position
+end
+local folder = workspace:FindFirstChild("LiveNPCs")
+local priority = options.castlePriority or "Menor vida"
+local hasAliveEnemy = false
+if not castleTarget or not castleTarget.Parent or not castleAlive(castleTarget, run) then
+castleTarget = nil
+local bestScore = math.huge
+if folder then
+for _, n in ipairs(folder:GetChildren()) do
+if castleAlive(n, run) then
+hasAliveEnemy = true
+local hp = n:GetAttribute("Health") or math.huge
+local dist = range.Distance(player, n)
+local isBoss = n:GetAttribute("IsBoss") == true or n:GetAttribute("CastleType") == "Boss"
+local isSpecial = n:GetAttribute("CastleType") == "Shield" or n:GetAttribute("CastleType") == "Tank"
+or n.Name == "Thunder Demon" or n.Name == "Hands Demon"
+local score = hp + dist * 0.01
+if priority == "Mais proximo" then
+score = dist
+elseif priority == "Boss primeiro" then
+score = (isBoss and 0 or 1e18) + hp
+elseif priority == "Shield/Tank primeiro" then
+score = (isSpecial and 0 or (isBoss and 1e15 or 1e18)) + hp
+end
+if score < bestScore then
+castleTarget = n
+bestScore = score
+end
+end
+end
+end
+else
+hasAliveEnemy = true
+end
+if hasAliveEnemy and castleTarget then
+-- Only move if target is genuinely compatible (CastlePhase == ACTIVE) AND beyond selection range.
+if range.Compatible(player, castleTarget) then
+local dist = range.Distance(player, castleTarget)
+if dist > range.Selection() - 8 and v.Clock >= castleNextMove then
+castleNextMove = v.Clock + 0.75
+moveNear(castleTarget:GetPivot().Position + Vector3.new(0, 1, math.min(options.distance, 12)), true)
+elseif castleArenaOrigin and v.Clock >= castleNextMove and (r.Position - castleArenaOrigin).Magnitude > 14 then
+if (castleArenaOrigin - castleTarget:GetPivot().Position).Magnitude <= range.Selection() - 10 then
+castleNextMove = v.Clock + 0.75
+moveNear(castleArenaOrigin, true)
+end
+end
+if range.CanSelect(player, castleTarget) then
+local combat = player:FindFirstChild("CombatTarget")
+if v.Clock >= castleNextAttack and (not combat or (combat :: any).Value ~= castleTarget) then
+castleNextAttack = v.Clock + 0.75
+send("AttackTarget", castleTarget)
+end
+if options.castleClick and v.Clock >= castleNextClick then
+castleNextClick = v.Clock + 1 / math.clamp(options.cps, 1, 6)
+send("DPC")
+end
+end
+end
+return "Wave " .. tostring(data and data.Wave or 1) .. ": " .. castleTarget.Name
+.. " | HP " .. formatCompactHp(castleTarget:GetAttribute("Health") or 0)
+end
+if castleArenaOrigin and v.Clock >= castleNextMove and (r.Position - castleArenaOrigin).Magnitude > 10 then
+castleNextMove = v.Clock + 1
+moveNear(castleArenaOrigin, true)
+end
+return "Wave " .. tostring(data and data.Wave or 1) .. ": aguardando inimigos"
+end
+local function pauseForCastle()
+hub.Target = nil; castleTarget = nil; hub.OpenReady = false; hub.ManualOpen = false
+send("Retreat"); stopMovement(); stepAwayFromStar()
+end
+hub.Castle = createCastleController({
+capture = function()
+local r = root()
+if insideCastle() then return hub.LastOverworld end
+if not r then return nil end
+return {World = player:GetAttribute("CurrentWorld") or 1, Position = r.CFrame, Options = table.clone(options),
+WasNativeStarAuto = player:GetAttribute("StarDropAutoOpen") == true}
+end,
+pause = pauseForCastle,
+clearStar = stepAwayFromStar,
+resetArena = function() castleArenaOrigin = nil; castleTarget = nil end,
+travel = function(worldId) travelTo(worldId) end,
+inRing = function()
+local center = castleEntranceState and castleEntranceState:GetAttribute("Center")
+local r = root()
+if typeof(center) ~= "Vector3" or not r then return false end
+local d = r.Position - center
+return Vector2.new(d.X, d.Z).Magnitude <= (castleEntranceConfig.Radius or 30) - 4
+and math.abs(d.Y) <= (castleEntranceConfig.HeightTolerance or 10)
+end,
+standInRing = function()
+local center = castleEntranceState and castleEntranceState:GetAttribute("Center")
+if typeof(center) == "Vector3" then
+moveNear(center + Vector3.new(0, 3, 0), true)
+end
+end,
+sync = function()
+if castleRemote then castleRemote:FireServer("Sync") end
+end,
+pickCard = function(data)
+if options.castleCardMode == "Manual (nao escolher)" then return nil end
+local bestId, bestScore = nil, -math.huge
+for _, cardId in ipairs(data.Offer or {}) do
+local s = scoreCastleCard(cardId, options.castleCardMode)
+if s > bestScore then
+bestScore = s
+bestId = cardId
+end
+end
+if bestId and castleRemote then
+castleRemote:FireServer("Choose", data.Id, data.Serial, bestId)
+local card = castleCardsById[bestId]
+local label = card and (card.Name .. " [" .. tostring(card.Rarity) .. "]") or tostring(bestId)
+log:Append("Castle carta: " .. label)
+return label
+end
+return nil
+end,
+leaveToShop = function(runId)
+local activeId = player:GetAttribute("ActiveCastleId") or runId
+if insideCastle() and castleRemote and type(activeId) == "string" and activeId ~= "" then
+castleRemote:FireServer("Return", activeId)
+end
+end,
+stayInShop = function(context)
+castleTarget = nil; castleArenaOrigin = nil; hub.Target = nil; hub.LastCastleReturn = context
+log:Append("Castle: na Loja do Castelo (retorno automatico desligado). Use o botao para voltar ao farm.")
+end,
+exit = function(context, runId)
+local activeId = player:GetAttribute("ActiveCastleId") or runId
+if insideCastle() and castleRemote and type(activeId) == "string" and activeId ~= "" then
+castleRemote:FireServer("Return", activeId)
+return
+end
+travelTo(context.World)
+end,
+restore = function(context)
+local r = root()
+if r then r.CFrame = context.Position; r.AssemblyLinearVelocity = Vector3.zero end
+end,
+atOrigin = function(context)
+local r = root()
+return r and (r.Position - context.Position.Position).Magnitude < 8
+end,
+resume = function(context, resume)
+castleTarget = nil; castleArenaOrigin = nil; hub.Target = nil; hub.LastCastleReturn = context
+if not resume then
+for _, key in ipairs({"farm", "autoAttack", "click", "autoOpen", "autoQuest", "autoEquip", "autoClaim", "autoFuse"}) do
+options[key] = false
+if hub.Controls[key] then hub.Controls[key]:Set(false, true) end
+end
+else
+resumeNativeStarAuto(context)
+end
+log:Append(resume and "Castle: ilha e posicao restauradas; farm retomado." or "Castle: retorno concluido, automacoes paradas.")
+end,
+combat = castleCombat,
+log = function(message) log:Append(message) end,
+})
+if castleRemote then
+connect(castleRemote.OnClientEvent, function(kind, payload) hub.Castle:OnEvent(kind, payload) end)
+end
+hub.CastleView = castleView
+local function castleStep(now)
+if not insideTrial() and not hub.Trial:IsBusy() and not insideRift() and not hub.Rift:IsBusy()
+and not insideCastle() and not hub.Castle:IsBusy() and root() then
+hub.LastOverworld = {World = player:GetAttribute("CurrentWorld") or 1, Position = root().CFrame, Options = table.clone(options),
+WasNativeStarAuto = player:GetAttribute("StarDropAutoOpen") == true}
+end
+hub.Castle:Step(castleView(now))
+hub.CastleStatus = hub.Castle.Status
+end
+local function riftStep(now)
+if not insideTrial() and not hub.Trial:IsBusy() and not insideRift() and not hub.Rift:IsBusy()
+and not insideCastle() and not hub.Castle:IsBusy() and root() then
+hub.LastOverworld = {World = player:GetAttribute("CurrentWorld") or 1, Position = root().CFrame, Options = table.clone(options),
+WasNativeStarAuto = player:GetAttribute("StarDropAutoOpen") == true}
+end
+hub.Rift:Step(riftView(now))
+hub.RiftStatus = hub.Rift.Status
+end
+local function trialStep(now)
+if lastTrialTouch and now>=lastTrialTouch.Until then
+hub.EndTrialTouch()
+end
+if not insideTrial() and not hub.Trial:IsBusy() and not insideRift() and not hub.Rift:IsBusy()
+and not insideCastle() and not hub.Castle:IsBusy() and root() then
+hub.LastOverworld={World=player:GetAttribute("CurrentWorld") or 1,Position=root().CFrame,Options=table.clone(options),
+WasNativeStarAuto=player:GetAttribute("StarDropAutoOpen")==true}
+end
+hub.Trial:Step(trialView(now))
+hub.TrialStatus=hub.Trial.Status
+end
+local function autoAttackStep(now)
+if not options.autoAttack or options.farm then return end
+local r, h = root(), humanoid()
+if not r or not h or h.Health <= 0 or player:GetAttribute("InitialLoading") then
+hub.Target = nil
+hub.AttackStatus = "Aguardando personagem"
+return
+end
+local target = hub.Target
+if not validEnemy(target) or not range.CanSelect(player, target) then
+target = nil
+local nearest = math.huge
+local folder = workspace:FindFirstChild("LiveNPCs")
+if folder then
+for _, enemy in ipairs(folder:GetChildren()) do
+if not validEnemy(enemy) or not range.CanSelect(player, enemy) then continue end
+local distance = range.Distance(player, enemy)
+if distance < nearest then target = enemy; nearest = distance end
+end
+end
+hub.Target = target
+end
+if not target then
+hub.AttackStatus = "Aguardando inimigo ao alcance"
+return
+end
+hub.AttackStatus = target.Name .. " | HP " .. math.floor(target:GetAttribute("Health") or 0)
+local combat = player:FindFirstChild("CombatTarget")
+if now - lastAttack >= 1 and (not combat or (combat :: any).Value ~= target) then
+lastAttack = now
+send("AttackTarget", target)
+end
+end
+local function farmStep(now)
+if not options.farm then return end
+local r = root()
+if not r then hub.FarmStatus = "Aguardando personagem"; return end
+local target = hub.Target
+local activeStar = options.autoOpen and hub.OpenReady and stars[options.star]
+local activeAnchor = activeStar and starPart(activeStar)
+if target and target.Parent and activeAnchor and (target:GetPivot().Position - activeAnchor.Position).Magnitude > 100 then
+target = nil
+hub.Target = nil
+end
+if not validEnemy(target) then
+target = nil
+local bestScore = math.huge
+local folder = workspace:FindFirstChild("LiveNPCs")
+local needed = options.questPriority and currentQuestRoles() or {}
+local star = options.autoOpen and hub.OpenReady and stars[options.star]
+local anchor = star and starPart(star)
+if folder then
+for _, n in ipairs(folder:GetChildren()) do
+if not validEnemy(n) then continue end
+if options.enemy ~= "Todos" and n.Name ~= options.enemy then continue end
+local boss = n:GetAttribute("IsBoss") == true
+if options.bosses == "Sem chefes" and boss then continue end
+if options.bosses == "Apenas chefes" and not boss then continue end
+local pos = n:GetPivot().Position
+local d = (pos - r.Position).Magnitude
+if d > options.radius then continue end
+-- Keep both automations in range of the star instead of bouncing between destinations.
+if anchor and (pos - anchor.Position).Magnitude > 100 then continue end
+if not options.approach and not range.CanSelect(player, n) then continue end
+local hp = n:GetAttribute("Health") or math.huge
+local score = d
+if options.mode == "Menor vida" then score = hp + d * 0.01 end
+if options.mode == "Melhor Yen por vida" then score = hp / math.max(1, n:GetAttribute("BaseRewardYen") or 1) + d * 0.001 end
+if needed[n:GetAttribute("Role")] then score *= 0.001 end
+if score < bestScore then target = n; bestScore = score end
+end
+end
+hub.Target = target
+end
+if not target then hub.FarmStatus = "Nenhum alvo compativel no raio"; return end
+hub.FarmStatus = target.Name .. " | HP " .. math.floor(target:GetAttribute("Health") or 0)
+if options.approach and not (options.autoOpen and hub.OpenReady) and now - lastMove > 1
+and (target:GetPivot().Position - r.Position).Magnitude > options.distance + 4 then
+lastMove = now
+moveNear(target:GetPivot().Position + Vector3.new(0, 1, options.distance), true)
+end
+if not range.CanSelect(player, target) then
+if options.approach and now - lastMove > 1 and not (options.autoOpen and hub.OpenReady) then
+lastMove = now
+moveNear(target:GetPivot().Position + Vector3.new(0, 1, options.distance), true)
+end
+return
+end
+local combat = player:FindFirstChild("CombatTarget")
+if now - lastAttack >= 1 and (not combat or (combat :: any).Value ~= target) then
+lastAttack = now
+send("AttackTarget", target)
+end
+end
+local function openStep(now)
+hub.OpenReady = false
+if not options.autoOpen and not hub.ManualOpen then return end
+local manual = hub.ManualOpen == true
+hub.ManualOpen = false
+local star = stars[options.star]
+if not star or star.world ~= (player:GetAttribute("CurrentWorld") or 1) or star.world > (snapshot.World or 1) then
+hub.OpenStatus = "Viaje para a ilha da estrela selecionada"; return
+end
+local part, r = starPart(star), root()
+if not part or not r then hub.OpenStatus = "Aguardando estrela/personagem"; return end
+local price = config.GetGachaPrice(star.world, star.id, snapshot.Passes and snapshot.Passes.VIP == true, workspace:FindFirstChild(star.map, true)) or star.cost
+if policy.RollBalance(snapshot) - options.reserve < price then hub.OpenStatus = "Aguardando Yen (preco " .. tostring(price) .. ")"; return end
+hub.OpenReady = true
+if (r.Position - part.Position).Magnitude > 15 then
+hub.OpenStatus = "Aproximando da estrela"
+if options.approachStar and now - lastMove > 1 then
+lastMove = now; moveNear(part.Position + Vector3.new(0, 0, 7), true)
+end
+if manual then notify("Aproxime-se e clique em Abrir uma vez novamente.") end
+return
+end
+if options.maxOpens > 0 and hub.Opens - (hub.OpenStart or 0) >= options.maxOpens then
+options.autoOpen = false; hub.Controls.autoOpen:Set(false, true)
+hub.OpenStatus = "Limite de aberturas atingido"; return
+end
+local count = snapshot.Multipliers and snapshot.Multipliers.Opens or 1
+if #(snapshot.Inventory or {}) + count > (snapshot.Capacity or 100) then
+hub.OpenStatus = "Inventario cheio"
+if not options.pauseFull then options.autoOpen = false; hub.Controls.autoOpen:Set(false, true) end
+return
+end
+if player:GetAttribute("InitialLoading") or player:GetAttribute("StarDropInProgress") or player:GetAttribute("GameMenuOpen") or reveal.IsPlaying() then
+hub.OpenStatus = "Aguardando animacao/menu do jogo"; return
+end
+if pending or now < retryAfter or now - lastOpen < options.openDelay then
+hub.OpenStatus = "Aguardando proxima abertura"
+if pending and now - lastOpen > 18 then pending = false; retryAfter = now + 5; send("StarRollFinished") end
+return
+end
+pending = true; lastOpen = now
+hub.OpenStatus = "Abrindo " .. options.star
+send("Gacha", star.world, star.id)
+end
+local function refreshStatus()
+setthreadidentity(8)
+refreshFuseSummary()
+local inv, names = snapshot.Inventory or {}, {}
+for _, f in ipairs(inv) do if f.Equipped then table.insert(names, tostring(f.Name) .. " Lv." .. tostring(f.Level) .. " | DMG " .. tostring(f.Damage)) end end
+invConsole:Set("Equipados: " .. tostring(snapshot.EquippedCount or #names) .. "/" .. tostring(snapshot.EquipCapacity or 3) .. "\n" .. table.concat(names, "\n"))
+local world = player:GetAttribute("CurrentWorld") or 1
+local p = quests.Progress(snapshot, world)
+local q = config.IslandQuests and config.IslandQuests[world]
+local mission = q and q.Missions[(p.Completed or 0) + 1]
+local lines = {"Ilha " .. tostring(world) .. " | Missoes completas: " .. tostring(p.Completed or 0)}
+if p.Active and mission then
+for _, objective in ipairs(quests.Objectives(config, world, mission, p.Current)) do
+table.insert(lines, objective.Name .. ": " .. objective.Count .. "/" .. objective.Required)
+end
+else table.insert(lines, "Nenhuma missao ativa") end
+setthreadidentity(8)
+questConsole:Set(table.concat(lines, "\n"))
+trialText:Set("Estado: "..tostring(hub.Trial.Phase).."\n"..hub.TrialStatus.."\nSala: "..tostring(player:GetAttribute("TrialRoom") or "-").."\nFarm anterior preservado: "..(hub.Trial.Context and "Sim" or "Aguardando entrada"))
+local rState = riftState and riftState:GetAttribute("State") or "WAITING"
+local rWorldName = riftState and riftState:GetAttribute("WorldName") or "-"
+local rBossName = riftState and riftState:GetAttribute("BossName") or "-"
+local serverNow = workspace:GetServerTimeNow()
+local rTimerLine = "Proximo Rift: " .. formatDuration((riftState and riftState:GetAttribute("NextAt") or serverNow) - serverNow)
+if rState == "FORMING" then
+rTimerLine = "Portal fecha em: " .. formatDuration((riftState:GetAttribute("PortalClosesAt") or serverNow) - serverNow)
+elseif rState == "ACTIVE" then
+rTimerLine = "Tempo restante: " .. formatDuration((riftState:GetAttribute("EndsAt") or serverNow) - serverNow)
+elseif rState == "PREPARING" then
+rTimerLine = "Preparando arena..."
+end
+riftText:Set("Estado: " .. tostring(hub.Rift.Phase) .. " (Servidor: " .. tostring(rState) .. ")\n"
+.. hub.RiftStatus .. "\nIlha/Boss: " .. tostring(rWorldName) .. " | " .. tostring(rBossName)
+.. "\n" .. rTimerLine
+.. "\nFarm anterior preservado: " .. (hub.Rift.Context and "Sim" or "Aguardando entrada"))
+local cData = hub.Castle and hub.Castle.Data
+local cStartsAt = castleEntranceState and tonumber(castleEntranceState:GetAttribute("StartsAt")) or 0
+local cTimerLine = cStartsAt > serverNow
+and ("Entrada fecha em: " .. formatDuration(cStartsAt - serverNow))
+or ("Abre toda hora no minuto :" .. string.format("%02d", castleEntranceConfig.StartMinute or 20))
+castleText:Set("Estado: " .. tostring(hub.Castle.Phase) .. " | Wave: " .. tostring(cData and cData.Wave or "-")
+.. "\n" .. hub.CastleStatus
+.. "\nCompletas: " .. tostring(cData and cData.Completed or 0) .. " | Coins: " .. tostring(cData and cData.Coins or 0)
+.. "\n" .. cTimerLine
+.. "\nFarm anterior preservado: " .. (hub.Castle.Context and "Sim" or "Aguardando entrada"))
+local rollBalance = policy.RollBalance(snapshot)
+setthreadidentity(8)
+status:Set(string.format(
+"Ilha: %s | Yen: %s | Yen p/ Estrelas: %s\n"
+.. "Variacao Yen: %+d | Abertos: %d | Tempo: %ds\n"
+.. "Inventario: %d/%d | Equipados: %s/%s\n"
+.. "----------------------------------------\n"
+.. "Auto Attack: %s\n"
+.. "Autofarm: %s\n"
+.. "Auto Open: %s\n"
+.. "Trial: %s\n"
+.. "Rift: %s\n"
+.. "Castle: %s\n"
+.. "----------------------------------------\n"
+.. "Emergencia: F8 | Menu: Right Ctrl",
+tostring(world), tostring(snapshot.Yen or 0), tostring(rollBalance),
+(snapshot.Yen or 0) - hub.InitialYen, hub.Opens, math.floor(os.clock() - hub.Started),
+#inv, snapshot.Capacity or 100, tostring(snapshot.EquippedCount or 0), tostring(snapshot.EquipCapacity or 3),
+hub.AttackStatus, hub.FarmStatus, hub.OpenStatus, hub.TrialStatus, hub.RiftStatus, hub.CastleStatus))
+end
+local lastSlow, lastUI, lastEquip = 0, 0, 0
+task.spawn(function()
+while hub.Alive and not window.unloaded do
+setthreadidentity(8)
+local now = os.clock()
+local ok, err = pcall(function()
+local h = humanoid()
+if h then
+if oldWalk[h] == nil then oldWalk[h] = h.WalkSpeed end
+if options.customWalk then h.WalkSpeed = options.walk end
+end
+trialStep(now)
+riftStep(now)
+castleStep(now)
+local riftBusy = hub.Rift:IsBusy() or insideRift()
+local trialBusy = hub.Trial:IsBusy() or insideTrial()
+local castleBusy = hub.Castle:IsBusy() or insideCastle()
+local normal = not trialBusy and not riftBusy and not castleBusy
+hub.Fuse:Step(fuseView(now, not normal or player:GetAttribute("InitialLoading") == true or player:GetAttribute("RiftRewardInProgress") == true))
+hub.ManualFuse = false
+if normal then
+openStep(now)
+autoAttackStep(now)
+farmStep(now)
+else
+local pauseReason = castleBusy and "Pausado para castelo" or (riftBusy and "Pausado para rift" or "Pausado para trial")
+hub.FarmStatus = options.farm and pauseReason or "Desligado"
+hub.AttackStatus = options.autoAttack and pauseReason or "Desligado"
+hub.OpenStatus = options.autoOpen and pauseReason or "Desligado"
+end
+if normal and options.click and now - lastClick >= 1 / options.cps then
+local target = player:FindFirstChild("CombatTarget")
+if target and validEnemy((target :: any).Value) then send("DPC"); lastClick = now end
+end
+if now - lastSlow > 5 then
+lastSlow = now
+if options.autoClaim then claimReady() end
+if normal and options.autoQuest then
+local world = player:GetAttribute("CurrentWorld") or 1
+local p = quests.Progress(snapshot, world)
+local def = config.IslandQuests and config.IslandQuests[world]
+if def and not p.Active and (p.Completed or 0) < #def.Missions then send("AcceptIslandQuest", world) end
+end
+end
+if options.autoEquip and now - lastEquip > 10 then lastEquip = now; send("EquipBest") end
+if now - lastUI > 1 then lastUI = now; refreshStatus() end
+end)
+if not ok then
+hub.Errors += 1
+hub.Status = tostring(err)
+if hub.Errors <= 4 then log:Append("Erro: " .. tostring(err)); warn("[ABR]", err) end
+if hub.Errors >= 4 then stopAll(); break end
+end
+task.wait(0.1)
+end
+if hub.Alive then hub.Cleanup() end
+end)
+connect(player:GetAttributeChangedSignal("CurrentWorld"), function() hub.Target = nil; refreshEnemies() end)
+log:Append("Menu carregado. Ative as automacoes nas respectivas abas.")
+notify("Menu pronto. Auto Trial e Auto Rift disponiveis; F8 para parar tudo; Right Ctrl mostra/esconde.")
+return "Anime Brawlers Hub carregado"
